@@ -4,9 +4,9 @@
 
 **Goal:** Build a multi-tenant Docker sandbox where each project gets an isolated Unix user, its own nix flake for dependencies, and can be controlled remotely via Happy Coder iOS for safe AI-assisted coding.
 
-**Architecture:** Debian slim container with Nix installed in single-user mode provides the base. An init system reads `projects.yaml` to create per-project Unix users with strict file isolation (700). SSH server enables remote access; Happy Coder + Claude Code / Codex CLI run as the project-specific user so the AI agent is sandboxed. direnv + nix-direnv auto-activate each project's flake on `cd`. A host-side launcher (`hcdc`) provides ergonomic entry points.
+**Architecture:** Debian slim container with Nix installed in multi-user daemon mode provides the base. An init system reads `projects.yaml` to create per-project Unix users with strict file isolation (700). SSH server enables remote access; Happy Coder + Claude Code / Codex CLI run as the project-specific user so the AI agent is sandboxed. direnv + nix-direnv auto-activate each project's flake on `cd`. A host-side launcher (`hcdc`) provides ergonomic entry points.
 
-**Tech Stack:** Docker, Debian Bookworm slim, Nix (classic installer, flakes), openssh-server, direnv, nix-direnv, happy-coder (npm), Claude Code (nix, unfree), OpenAI Codex CLI (npm), Bash
+**Tech Stack:** Docker, Debian Bookworm slim, Nix (multi-user daemon, flakes), openssh-server, direnv, nix-direnv, happy-coder (npm), Claude Code (nix, unfree), OpenAI Codex CLI (npm), Bash
 
 **Repo:** `~/Git-Repositories/public/multi-tenant-dev-sandbox`
 
@@ -550,31 +550,31 @@ RUN apt-get update \
 
 ENV LANG=en_US.UTF-8
 
-# ── Layer 2: Admin user (owns Nix, runs init) ────────────────
+# ── Layer 2: Admin user (runs init, has sudo for maintenance) ─
 RUN useradd -m -s /bin/bash -u 1000 admin \
     && echo "admin ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/admin \
     && chmod 0440 /etc/sudoers.d/admin
 
-# ── Layer 3: Install Nix (single-user, no daemon) ────────────
-USER admin
-ENV HOME=/home/admin
+# ── Layer 3: Install Nix (multi-user daemon) ─────────────────
+# Multi-user mode is required so project users can evaluate flakes
+# via direnv. The nix-daemon mediates store access for all users.
+RUN curl -L https://nixos.org/nix/install | sh -s -- --daemon
 
-RUN curl -L https://nixos.org/nix/install | sh -s -- --no-daemon
-
-RUN mkdir -p ${HOME}/.config/nix \
+RUN mkdir -p /etc/nix \
     && printf '%s\n' \
        'experimental-features = nix-command flakes' \
        'sandbox = false' \
-       > ${HOME}/.config/nix/nix.conf
+       > /etc/nix/nix.conf
 
-ENV PATH="/home/admin/.nix-profile/bin:${PATH}"
+ENV PATH="/nix/var/nix/profiles/default/bin:${PATH}"
 
 # ── Layer 4: Install global Nix packages from flake ──────────
-COPY --chown=admin:admin flake.nix flake.lock /home/admin/sandbox-flake/
+COPY flake.nix flake.lock /tmp/sandbox-flake/
 
 ENV NIXPKGS_ALLOW_UNFREE=1
-RUN cd /home/admin/sandbox-flake \
-    && nix profile install --impure .#packages.x86_64-linux.default
+RUN cd /tmp/sandbox-flake \
+    && nix profile install --impure .#packages.x86_64-linux.default \
+    && rm -rf /tmp/sandbox-flake
 
 # ── Layer 5: Install npm-based tools globally ─────────────────
 RUN npm install -g happy-coder @openai/codex
@@ -637,7 +637,7 @@ if [ ! -f "$CONFIG" ]; then
 fi
 
 # Source nix so yq/jq are available
-export PATH="/home/admin/.nix-profile/bin:$PATH"
+export PATH="/nix/var/nix/profiles/default/bin:$PATH"
 
 # Get list of project names
 PROJECTS=$(yq -r '.projects | keys | .[]' "$CONFIG")
@@ -676,11 +676,10 @@ for PROJECT in $PROJECTS; do
 
     # Configure shell to source nix and direnv
     cat > "${USER_HOME}/.bashrc" << 'BASHRC'
-# Nix
-if [ -f /home/admin/.nix-profile/etc/profile.d/nix.sh ]; then
-    . /home/admin/.nix-profile/etc/profile.d/nix.sh
+# Nix (multi-user daemon mode — profile is system-wide)
+if [ -e /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh ]; then
+    . /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh
 fi
-export PATH="/home/admin/.nix-profile/bin:$PATH"
 
 # direnv
 eval "$(direnv hook bash)"
@@ -703,17 +702,11 @@ BASHRC
 
     # Trust direnv for the project directory
     sudo -u "$USERNAME" bash -c "
-        export PATH='/home/admin/.nix-profile/bin:\$PATH'
+        . /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh
         if [ -f '${CONTAINER_PATH}/.envrc' ]; then
             direnv allow '${CONTAINER_PATH}'
         fi
     "
-
-    # Configure nix for this user (needed for nix-direnv)
-    sudo -u "$USERNAME" mkdir -p "${USER_HOME}/.config/nix"
-    echo 'experimental-features = nix-command flakes' > "${USER_HOME}/.config/nix/nix.conf"
-    echo 'sandbox = false' >> "${USER_HOME}/.config/nix/nix.conf"
-    chown -R "${USERNAME}:${USERNAME}" "${USER_HOME}/.config"
 
     echo "    done: ${PROJECT} ready"
 done
@@ -744,6 +737,10 @@ git commit -m "feat: add init script for per-project user creation and isolation
 set -euo pipefail
 
 echo "==> Initializing dev sandbox..."
+
+# Start nix-daemon (required for project users to evaluate flakes)
+echo "==> Starting nix-daemon..."
+nix-daemon &
 
 # Run project initialization (creates users, sets permissions)
 /usr/local/bin/init-projects
@@ -1116,5 +1113,5 @@ ssh -p 2222 project-my-web-app@localhost
 - **SSH key-based auth only** — passwords disabled
 - **Root login disabled** over SSH
 - The `admin` user has sudo but is NOT exposed over SSH for project work — it's only for container maintenance
-- **Nix store is shared read-only** — all users can read `/nix/store` (safe, it's immutable) but only admin can install new global packages
+- **Nix store is shared via nix-daemon** — all users can read `/nix/store` (safe, it's immutable); the daemon mediates writes so project users can evaluate flakes without direct store access
 - **Automatic dependency activation** — direnv + nix-direnv + `use flake` in each project's `.envrc` means dependencies activate on `cd`, no manual `nix develop` needed

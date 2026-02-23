@@ -24,7 +24,7 @@ Global tooling is defined in the container's `flake.nix`. Per-project dependenci
 
 ### 5. Minimal Footprint
 
-The container should be as small as practical. Debian slim base. No desktop environment, no GUI libraries, no services beyond SSH. Every added package must justify its presence. The goal is a lean, fast-starting sandbox, not a general-purpose development VM.
+The container should be as small as practical. Debian slim base. No desktop environment, no GUI libraries, no services beyond sshd and nix-daemon. Every added package must justify its presence. The goal is a lean, fast-starting sandbox, not a general-purpose development VM.
 
 ---
 
@@ -35,7 +35,7 @@ The container should be as small as practical. Debian slim base. No desktop envi
 | Layer | Technology | Version / Source |
 |-------|-----------|-----------------|
 | Base image | `debian:bookworm-slim` | Latest bookworm |
-| Package manager | Nix (single-user, flakes) | nixpkgs-unstable |
+| Package manager | Nix (multi-user daemon, flakes) | nixpkgs-unstable |
 | Container | Docker + Docker Compose | v2 compose spec |
 | Shell | Bash | System default |
 | Remote access | OpenSSH server | Debian package |
@@ -48,7 +48,7 @@ The container should be as small as practical. Debian slim base. No desktop envi
 
 - **No Python scripts** for infrastructure — Bash + jq/yq only for container scripts
 - **No Ansible/Terraform/Pulumi** — this is a single container, not infrastructure-as-code
-- **No custom daemon processes** — only sshd runs as a long-lived service
+- **No custom daemon processes** — only sshd and nix-daemon run as long-lived services
 - **No web UI** — control is via CLI (`hcdc`) and Happy Coder iOS
 - **No multi-arch in v1** — target `x86_64-linux` only; ARM/Darwin support is a future enhancement
 
