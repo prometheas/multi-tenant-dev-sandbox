@@ -8,7 +8,7 @@
 
 **Tech Stack:** Docker, Debian Bookworm slim, Nix (multi-user daemon, flakes), openssh-server, direnv, nix-direnv, happy-coder (npm), Claude Code (nix, unfree), OpenAI Codex CLI (npm), Bash
 
-**Repo:** `~/Git-Repositories/public/multi-tenant-dev-sandbox`
+**Repo:** `~/Git-Repositories/Public/multi-tenant-dev-sandbox`
 
 **Task flow:** Stories → Features → Implementation → Verification
 
@@ -54,17 +54,17 @@ multi-tenant-dev-sandbox/
 ### Task 1: Initialize Repository
 
 **Files:**
-- Create: `~/Git-Repositories/public/multi-tenant-dev-sandbox/`
+- Create: `~/Git-Repositories/Public/multi-tenant-dev-sandbox/`
 - Create: `.gitignore`
 - Create: `README.md`
 
 **Step 1: Create repo directory**
 
-Run: `mkdir -p ~/Git-Repositories/public/multi-tenant-dev-sandbox`
+Run: `mkdir -p ~/Git-Repositories/Public/multi-tenant-dev-sandbox`
 
 **Step 2: Initialize git**
 
-Run: `cd ~/Git-Repositories/public/multi-tenant-dev-sandbox && git init`
+Run: `cd ~/Git-Repositories/Public/multi-tenant-dev-sandbox && git init`
 
 **Step 3: Write .gitignore**
 
@@ -672,7 +672,7 @@ for PROJECT in $PROJECTS; do
             "$USERNAME"
     fi
 
-    USER_HOME=$(eval echo "~${USERNAME}")
+    USER_HOME=$(getent passwd "$USERNAME" | cut -d: -f6)
 
     # Configure shell to source nix and direnv
     cat > "${USER_HOME}/.bashrc" << 'BASHRC'
@@ -943,12 +943,10 @@ cmd_status() {
 }
 
 # ── Main ──────────────────────────────────────────────────────
-require_config
-
 case "${1:-}" in
-    start)  shift; cmd_start "$@" ;;
-    shell)  shift; cmd_shell "$@" ;;
-    list)   cmd_list ;;
+    start)  require_config; shift; cmd_start "$@" ;;
+    shell)  require_config; shift; cmd_shell "$@" ;;
+    list)   require_config; cmd_list ;;
     status) cmd_status ;;
     *)      usage ;;
 esac
