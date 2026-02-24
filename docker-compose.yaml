@@ -1,0 +1,33 @@
+services:
+  sandbox:
+    build: .
+    container_name: dev-sandbox
+    hostname: dev-sandbox
+    restart: unless-stopped
+
+    ports:
+      - "${SSH_PORT:-2222}:22"              # SSH
+      - "3000-3010:3000-3010"               # dev server port range
+
+    volumes:
+      # Config
+      - ./projects.yaml:/etc/sandbox/projects.yaml:ro
+
+      # SSH public keys — one per project, matching ssh_pubkey paths in projects.yaml
+      # These are examples; update to match your projects.yaml
+      # - ~/.ssh/id_ed25519.pub:/etc/sandbox/ssh/my-web-app.pub:ro
+      # - ~/.ssh/id_ed25519.pub:/etc/sandbox/ssh/my-api.pub:ro
+
+      # Nix store persistence (avoids re-downloading on rebuild)
+      - nix-store:/nix
+
+      # Project mounts — one per project, matching container_path in projects.yaml
+      # These are examples; update to match your projects.yaml
+      # - ~/src/my-web-app:/projects/my-web-app
+      # - ~/src/my-api:/projects/my-api
+
+    environment:
+      - NIXPKGS_ALLOW_UNFREE=1
+
+volumes:
+  nix-store:
