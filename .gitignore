@@ -1,0 +1,15 @@
+# Nix
+result
+.direnv/
+
+# Node
+node_modules/
+
+# User config (contains local paths)
+projects.yaml
+
+# SSH keys
+config/ssh/
+
+# OS
+.DS_Store
