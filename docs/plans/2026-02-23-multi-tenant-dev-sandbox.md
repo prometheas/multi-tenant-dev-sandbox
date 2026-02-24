@@ -8,7 +8,7 @@
 
 **Tech Stack:** Docker, Debian Bookworm slim, Nix (multi-user daemon, flakes), openssh-server, direnv, nix-direnv, happy-coder (npm), Claude Code (nix, unfree), OpenAI Codex CLI (npm), Bash
 
-**Repo:** `~/Git-Repositories/Public/multi-tenant-dev-sandbox`
+**Repo:** `multi-tenant-dev-sandbox` (this repository)
 
 **Task flow:** Stories → Features → Implementation → Verification
 
@@ -54,19 +54,14 @@ multi-tenant-dev-sandbox/
 ### Task 1: Initialize Repository
 
 **Files:**
-- Create: `~/Git-Repositories/Public/multi-tenant-dev-sandbox/`
 - Create: `.gitignore`
 - Create: `README.md`
 
-**Step 1: Create repo directory**
+**Step 1: Initialize git**
 
-Run: `mkdir -p ~/Git-Repositories/Public/multi-tenant-dev-sandbox`
+Run: `git init` (if not already a repository)
 
-**Step 2: Initialize git**
-
-Run: `cd ~/Git-Repositories/Public/multi-tenant-dev-sandbox && git init`
-
-**Step 3: Write .gitignore**
+**Step 2: Write .gitignore**
 
 ```gitignore
 # Nix
@@ -411,16 +406,16 @@ git commit -m "docs: add Gherkin feature scenarios for admin and project session
 
 projects:
   my-web-app:
-    repo: git@github.com:yanni/my-web-app.git
-    host_path: ~/Git-Repositories/my-web-app     # mounted into container
+    repo: git@github.com:you/my-web-app.git
+    host_path: ~/src/my-web-app                   # mounted into container
     container_path: /projects/my-web-app
     uid: 2001
     gid: 2001
     ssh_pubkey: /etc/sandbox/ssh/my-web-app.pub   # container-side path (bind-mounted)
 
   my-api:
-    repo: git@github.com:yanni/my-api.git
-    host_path: ~/Git-Repositories/my-api
+    repo: git@github.com:you/my-api.git
+    host_path: ~/src/my-api
     container_path: /projects/my-api
     uid: 2002
     gid: 2002
@@ -798,8 +793,8 @@ services:
 
       # Project mounts — one per project, matching container_path in projects.yaml
       # These are examples; update to match your projects.yaml
-      # - ~/Git-Repositories/my-web-app:/projects/my-web-app
-      # - ~/Git-Repositories/my-api:/projects/my-api
+      # - ~/src/my-web-app:/projects/my-web-app
+      # - ~/src/my-api:/projects/my-api
 
     environment:
       - NIXPKGS_ALLOW_UNFREE=1
