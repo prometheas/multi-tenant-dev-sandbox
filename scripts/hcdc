@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# hcdc — Happy Coder Dev Container launcher
+# Usage:
+#   hcdc start <project> [--tool claude|codex]
+#   hcdc shell <project>
+#   hcdc list
+#   hcdc status
+
+SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+CONFIG="${SCRIPT_DIR}/projects.yaml"
+SSH_PORT="${SSH_PORT:-2222}"
+
+usage() {
+    cat <<EOF
+Usage: hcdc <command> [args]
+
+Commands:
+  start <project> [--tool claude|codex]   Launch AI coding session for project
+  shell <project>                         Open shell in project environment
+  list                                    List configured projects
+  status                                  Show container status
+EOF
+    exit 1
+}
+
+require_config() {
+    if [ ! -f "$CONFIG" ]; then
+        echo "Error: projects.yaml not found at $CONFIG"
+        echo "Run: cp config/projects.example.yaml projects.yaml"
+        exit 1
+    fi
+}
+
+get_project_user() {
+    local project="$1"
+    echo "project-${project}"
+}
+
+get_project_path() {
+    local project="$1"
+    yq -r ".projects.\"${project}\".container_path" "$CONFIG"
+}
+
+get_default_tool() {
+    yq -r '.settings.default_tool // "claude"' "$CONFIG"
+}
+
+cmd_start() {
+    local project="${1:?Error: project name required}"
+    shift
+
+    local tool
+    tool=$(get_default_tool)
+
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --tool) tool="$2"; shift 2 ;;
+            *) echo "Unknown option: $1"; exit 1 ;;
+        esac
+    done
+
+    local user
+    user=$(get_project_user "$project")
+    local project_path
+    project_path=$(get_project_path "$project")
+
+    local tool_cmd
+    case "$tool" in
+        claude) tool_cmd="happy" ;;           # happy-coder wraps claude-code
+        codex)  tool_cmd="codex" ;;
+        *)      echo "Unknown tool: $tool (expected: claude, codex)"; exit 1 ;;
+    esac
+
+    # Forward API keys from host environment to the session
+    local env_fwd=""
+    [ -n "${ANTHROPIC_API_KEY:-}" ] && env_fwd+="ANTHROPIC_API_KEY='${ANTHROPIC_API_KEY}' "
+    [ -n "${OPENAI_API_KEY:-}" ]    && env_fwd+="OPENAI_API_KEY='${OPENAI_API_KEY}' "
+
+    echo "Starting ${tool} session for project '${project}' as user '${user}'..."
+    ssh -t -p "$SSH_PORT" "${user}@localhost" \
+        "cd ${project_path} && eval \"\$(direnv export bash 2>/dev/null)\" && ${env_fwd}${tool_cmd}"
+}
+
+cmd_shell() {
+    local project="${1:?Error: project name required}"
+    local user
+    user=$(get_project_user "$project")
+    local project_path
+    project_path=$(get_project_path "$project")
+
+    echo "Opening shell for project '${project}' as user '${user}'..."
+    ssh -t -p "$SSH_PORT" "${user}@localhost" \
+        "cd ${project_path} && exec bash --login"
+}
+
+cmd_list() {
+    require_config
+    echo "Configured projects:"
+    yq -r '.projects | keys | .[]' "$CONFIG" | while read -r name; do
+        local path
+        path=$(yq -r ".projects.\"${name}\".container_path" "$CONFIG")
+        local uid
+        uid=$(yq -r ".projects.\"${name}\".uid" "$CONFIG")
+        printf "  %-20s uid=%-6s path=%s\n" "$name" "$uid" "$path"
+    done
+}
+
+cmd_status() {
+    docker ps --filter "name=dev-sandbox" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+}
+
+# ── Main ──────────────────────────────────────────────────────
+case "${1:-}" in
+    start)  require_config; shift; cmd_start "$@" ;;
+    shell)  require_config; shift; cmd_shell "$@" ;;
+    list)   require_config; cmd_list ;;
+    status) cmd_status ;;
+    *)      usage ;;
+esac
