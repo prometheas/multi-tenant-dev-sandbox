@@ -416,7 +416,7 @@ projects:
     container_path: /projects/my-web-app
     uid: 2001
     gid: 2001
-    ssh_pubkey: ~/.ssh/id_ed25519.pub             # authorized key for this user
+    ssh_pubkey: /etc/sandbox/ssh/my-web-app.pub   # container-side path (bind-mounted)
 
   my-api:
     repo: git@github.com:yanni/my-api.git
@@ -424,7 +424,7 @@ projects:
     container_path: /projects/my-api
     uid: 2002
     gid: 2002
-    ssh_pubkey: ~/.ssh/id_ed25519.pub
+    ssh_pubkey: /etc/sandbox/ssh/my-api.pub       # container-side path (bind-mounted)
 
 # Global settings
 settings:
@@ -787,12 +787,16 @@ services:
     volumes:
       # Config
       - ./projects.yaml:/etc/sandbox/projects.yaml:ro
-      - ~/.ssh/id_ed25519.pub:/etc/sandbox/ssh/host_pubkey:ro
+
+      # SSH public keys — one per project, matching ssh_pubkey paths in projects.yaml
+      # These are examples; update to match your projects.yaml
+      # - ~/.ssh/id_ed25519.pub:/etc/sandbox/ssh/my-web-app.pub:ro
+      # - ~/.ssh/id_ed25519.pub:/etc/sandbox/ssh/my-api.pub:ro
 
       # Nix store persistence (avoids re-downloading on rebuild)
       - nix-store:/nix
 
-      # Project mounts — add one per project matching projects.yaml
+      # Project mounts — one per project, matching container_path in projects.yaml
       # These are examples; update to match your projects.yaml
       # - ~/Git-Repositories/my-web-app:/projects/my-web-app
       # - ~/Git-Repositories/my-api:/projects/my-api
