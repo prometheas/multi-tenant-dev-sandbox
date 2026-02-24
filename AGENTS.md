@@ -30,3 +30,8 @@ Refer to the constitution's **Code Quality Standards** section for shell script,
 - Dockerfile: commented `RUN` layers, `--no-install-recommends`, cache-ordered
 - Nix: flakes only, `nixpkgs-unstable`, explicit unfree allowlist
 - Config: `projects.yaml` is gitignored; `projects.example.yaml` is committed
+
+### Naming Things
+
+- use kebab-case for all file and directory names UNLESS an alternative naming convention is functionally REQUIRED
+
