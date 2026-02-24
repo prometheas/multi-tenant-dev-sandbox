@@ -20,7 +20,7 @@ All behavior is driven by `projects.yaml`. No magic auto-discovery of projects, 
 
 ### 4. Nix for Reproducibility
 
-Global tooling is defined in the container's `flake.nix`. Per-project dependencies are defined in each project's own `flake.nix` and activated via `direnv + nix-direnv`. No `apt install` in project setup. No version managers (`nvm`, `pyenv`). Nix is the single source of truth for all packages.
+Global tooling is defined in the container's `flake.nix`. Per-project dependencies are defined in each project's own `flake.nix` and activated via `direnv + nix-direnv`. No `apt install` in project setup. No version managers (`nvm`, `pyenv`). Nix is the single source of truth for all packages. Exception: npm packages not available in nixpkgs (e.g., `happy-coder`, `@openai/codex`) may be installed via `npm install -g` in the Dockerfile; migrate these to Nix when they become available.
 
 ### 5. Minimal Footprint
 
