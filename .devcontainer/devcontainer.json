@@ -1,0 +1,25 @@
+{
+  "name": "Dev Sandbox",
+  "dockerComposeFile": "../docker-compose.yaml",
+  "service": "sandbox",
+  "workspaceFolder": "/projects",
+  "remoteUser": "admin",
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "terminal.integrated.defaultProfile.linux": "bash",
+        "editor.formatOnSave": true,
+        "editor.tabSize": 2
+      },
+      "extensions": [
+        "esbenp.prettier-vscode",
+        "dbaeumer.vscode-eslint",
+        "jnoortheen.nix-ide",
+        "mkhl.direnv",
+        "eamodio.gitlens",
+        "usernamehw.errorlens"
+      ]
+    }
+  },
+  "forwardPorts": [3000, 5173, 8080]
+}
