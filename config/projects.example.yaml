@@ -1,0 +1,25 @@
+# projects.yaml — maps projects to isolated container users
+# Copy this file to projects.yaml and customize.
+
+projects:
+  my-web-app:
+    repo: git@github.com:you/my-web-app.git
+    host_path: ~/src/my-web-app                   # mounted into container
+    container_path: /projects/my-web-app
+    uid: 2001
+    gid: 2001
+    ssh_pubkey: /etc/sandbox/ssh/my-web-app.pub   # container-side path (bind-mounted)
+
+  my-api:
+    repo: git@github.com:you/my-api.git
+    host_path: ~/src/my-api
+    container_path: /projects/my-api
+    uid: 2002
+    gid: 2002
+    ssh_pubkey: /etc/sandbox/ssh/my-api.pub       # container-side path (bind-mounted)
+
+# Global settings
+settings:
+  default_tool: claude          # claude | codex
+  ssh_port: 2222                # host port mapped to container 22
+  container_name: dev-sandbox
