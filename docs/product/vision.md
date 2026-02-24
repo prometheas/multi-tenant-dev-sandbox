@@ -47,4 +47,4 @@ One container. Many projects. Each project's AI agent is jailed to its own direc
 1. A developer can go from `git clone` to running an isolated AI session in under 5 minutes
 2. An AI agent in project A cannot read or write files in project B
 3. A developer can start and control a session entirely from the Happy Coder iOS app
-4. Adding a new project requires only editing `projects.yaml` and restarting the container
+4. Adding a new project requires editing `projects.yaml`, adding volume mounts to `docker-compose.yaml`, and restarting the container
