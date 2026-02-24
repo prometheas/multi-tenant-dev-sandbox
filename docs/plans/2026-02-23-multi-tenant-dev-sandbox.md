@@ -904,9 +904,14 @@ cmd_start() {
         *)      echo "Unknown tool: $tool (expected: claude, codex)"; exit 1 ;;
     esac
 
+    # Forward API keys from host environment to the session
+    local env_fwd=""
+    [ -n "${ANTHROPIC_API_KEY:-}" ] && env_fwd+="ANTHROPIC_API_KEY='${ANTHROPIC_API_KEY}' "
+    [ -n "${OPENAI_API_KEY:-}" ]    && env_fwd+="OPENAI_API_KEY='${OPENAI_API_KEY}' "
+
     echo "Starting ${tool} session for project '${project}' as user '${user}'..."
     ssh -t -p "$SSH_PORT" "${user}@localhost" \
-        "cd ${project_path} && eval \"\$(direnv export bash 2>/dev/null)\" && ${tool_cmd}"
+        "cd ${project_path} && eval \"\$(direnv export bash 2>/dev/null)\" && ${env_fwd}${tool_cmd}"
 }
 
 cmd_shell() {
